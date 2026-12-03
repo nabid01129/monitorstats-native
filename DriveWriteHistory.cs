@@ -22,10 +22,12 @@ namespace MonitorStatsNative {
             public double Day, Month;
         }
         readonly string folder;
+        readonly bool readOnly;
         readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         DateTime nextSave;
         public DriveWriteHistory() : this(Path.Combine(Options.Folder, "drive-write-history")) { }
         internal DriveWriteHistory(string folder) { this.folder = folder; }
+        internal DriveWriteHistory(string folder,bool readOnly) : this(folder) { this.readOnly=readOnly; }
         string FileFor(string id) {
             using (var hash = SHA256.Create())
                 return Path.Combine(folder, BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(id.ToUpperInvariant()))).Replace("-", "") + ".bin");
@@ -111,7 +113,7 @@ namespace MonitorStatsNative {
             }
         }
         void Save(string id, Entry entry) {
-            if (!entry.Dirty || id.StartsWith("session:",StringComparison.Ordinal)) return;
+            if (readOnly || !entry.Dirty || id.StartsWith("session:",StringComparison.Ordinal)) return;
             try {
                 Directory.CreateDirectory(folder);
                 string path = FileFor(id), temp = path + ".tmp";

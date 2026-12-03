@@ -107,7 +107,11 @@ internal static partial class FanControlReader
             if (sensorClient == null) return "{\"fans\":[]}";
             var requestType = sensorClient.GetType().Assembly.GetType("GetAllSensorsRequest", true);
             var request = Activator.CreateInstance(requestType);
-            var reply = readAllSensors.Invoke(sensorClient, new object[] { request, null });
+            object options=null;
+            var optionType=readAllSensors.GetParameters()[1].ParameterType;
+            var deadline=optionType.GetMethod("WithDeadline",new[]{typeof(DateTime)});
+            if(deadline!=null)options=deadline.Invoke(Activator.CreateInstance(optionType),new object[]{DateTime.UtcNow.AddSeconds(2)});
+            var reply = readAllSensors.Invoke(sensorClient, new object[] { request, options });
             var sensorList = reply.GetType().GetProperty("Sensors").GetValue(reply, null) as IEnumerable;
             var readings = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             if (sensorList != null)
@@ -117,9 +121,10 @@ internal static partial class FanControlReader
                     var type = sensor.GetType();
                     var id = Convert.ToString(type.GetProperty("Identifier").GetValue(sensor, null));
                     if (!configuredFans.ContainsKey(id)) continue;
-                    if (!(bool)type.GetProperty("HasValue").GetValue(sensor, null)) continue;
-                    var value = Convert.ToDouble(type.GetProperty("Value").GetValue(sensor, null));
-                    if (!Double.IsNaN(value) && !Double.IsInfinity(value) && value >= 0) readings[id] = Math.Round(value);
+                    var kind=type.GetProperty("Type");
+                    if(kind!=null&&Convert.ToInt32(kind.GetValue(sensor,null))!=2)continue;
+                    var value=ReadSensorValue(sensor);
+                    if(value.HasValue)readings[id]=Math.Round(value.Value);
                 }
             }
 
@@ -139,6 +144,25 @@ internal static partial class FanControlReader
             return output.ToString();
         }
         catch { return "{\"fans\":[]}"; }
+    }
+
+    // v286 exposes an optional float directly on SensorMessage. v287 wraps
+    // that optional float in SensorValue to represent unavailable readings.
+    private static double? ReadSensorValue(object sensor) {
+        if(sensor==null)return null;
+        var type=sensor.GetType();var presence=type.GetProperty("HasValue");
+        if(presence!=null&&!(bool)presence.GetValue(sensor,null))return null;
+        var property=type.GetProperty("Value");if(property==null)return null;
+        object value=property.GetValue(sensor,null);if(value==null)return null;
+        if(!(value is float)&&!(value is double)){
+            type=value.GetType();presence=type.GetProperty("HasValue");
+            if(presence==null||!(bool)presence.GetValue(value,null))return null;
+            property=type.GetProperty("Value");if(property==null)return null;
+            value=property.GetValue(value,null);
+        }
+        if(!(value is float)&&!(value is double))return null;
+        double number=Convert.ToDouble(value);
+        return Double.IsNaN(number)||Double.IsInfinity(number)||number<0?(double?)null:number;
     }
 
 }

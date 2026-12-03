@@ -14,7 +14,7 @@ namespace MonitorStatsNative {
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr FindWindow(string className,string title);
         [DllImport("user32.dll")]static extern bool ShowWindow(IntPtr window,int command);
         [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
-        public const string Version = "1.0.27";
+        public const string Version = "1.0.29";
         [STAThread] static void Main(string[] args) {
             System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
             SetProcessDPIAware();
@@ -76,7 +76,7 @@ namespace MonitorStatsNative {
     }
     internal sealed class Dashboard : Form {
         Options options;
-        readonly Telemetry telemetry=new Telemetry();
+        readonly Telemetry telemetry;
         readonly Services services;
         readonly System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer();
         readonly System.Threading.Timer collector;
@@ -100,6 +100,7 @@ namespace MonitorStatsNative {
         readonly ManualResetEventSlim collectorFinished=new ManualResetEventSlim(true);
         internal void WaitForCollector(){if(!collectorFinished.Wait(10000))Program.Log("Timed out waiting for telemetry shutdown; latest history checkpoint remains available.");}
         public Dashboard(string[] args) {
+            telemetry=new Telemetry(args.Length>=3&&args[0]=="--measure");
             options=Options.Load();reviewMode=args.Contains("--review");
             if(args.Length>=3&&args[0]=="--measure") { measurePath=Path.GetFullPath(args[1]);Int32.TryParse(args[2],out measureSeconds); options.Startup=false;if(args.Length>3&&Theme.All.Any(t=>t.Id==args[3]))options.Theme=args[3]; }
             Text="MonitorStats Native";ShowInTaskbar=measurePath!=null||reviewMode;FormBorderStyle=FormBorderStyle.None;MinimumSize=new Size(380,400);
@@ -176,7 +177,7 @@ namespace MonitorStatsNative {
                 PollInterval(options.Poll,Volatile.Read(ref backgroundPolling)!=0),Volatile.Read(ref backgroundPolling)!=0,
                 options.Endpoint.Length>0&&options.Username.Length>0&&options.Password.Length>0,options.Fps,canvas.Fps!=null))) {
                 System.Windows.Forms.Timer preview=null;
-                if(measurePath!=null){preview=new System.Windows.Forms.Timer{Interval=15000};preview.Tick+=(s,e)=>{dialog.DialogResult=DialogResult.Cancel;dialog.Close();};preview.Start();}
+                if(measurePath!=null&&!reviewMode){preview=new System.Windows.Forms.Timer{Interval=15000};preview.Tick+=(s,e)=>{dialog.DialogResult=DialogResult.Cancel;dialog.Close();};preview.Start();}
                 DialogResult result;
                 try {result=dialog.ShowDialog(this);} finally {
                     if(preview!=null)preview.Dispose();

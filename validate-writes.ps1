@@ -85,6 +85,18 @@ class WriteChecks {
             result=Observe(apps,start.AddDays(30));
             if(Leaders(result,"last30d").Length!=0)throw new Exception("App 30-day window did not expire");
             ((IDisposable)apps).Dispose();
+            byte[] beforeReview=File.ReadAllBytes(appPath);
+            apps=Activator.CreateInstance(appType,flags,null,new object[]{appPath,true},null);
+            Observe(apps,DateTime.UtcNow,Item(1,1,"review-app",100));
+            Observe(apps,DateTime.UtcNow.AddSeconds(30),Item(1,1,"review-app",100000));
+            ((IDisposable)apps).Dispose();
+            if(!beforeReview.SequenceEqual(File.ReadAllBytes(appPath)))throw new Exception("Review overwrote app write history");
+            string reviewFolder=Path.Combine(folder,"review-only");
+            tracker=Activator.CreateInstance(history,flags,null,new object[]{reviewFolder,true},null);
+            Sample(tracker,"volume-review",0,0,start);
+            Expect(Sample(tracker,"volume-review",1234,1000,start.AddSeconds(1)),1234,1234);
+            Close(tracker);
+            if(Directory.Exists(reviewFolder))throw new Exception("Review created drive history files");
             File.WriteAllBytes(appPath,new byte[]{1,2,3});
             apps=Activator.CreateInstance(appType,flags,null,new object[]{appPath,start},null);
             result=Observe(apps,start,Item(1,1,"app",100));

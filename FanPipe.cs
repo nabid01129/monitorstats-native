@@ -39,7 +39,11 @@ internal static partial class FanControlReader {
             object options=nativeDeadline.Invoke(Activator.CreateInstance(nativeOptionsType),new object[]{DateTime.UtcNow.AddSeconds(2)});
             byte[] reply=(byte[])nativeRead.Invoke(nativeChannel,new object[]{nativeMethod,null,options,new byte[0]});
             if(reply==null||reply.Length>1024*1024)return "{\"fans\":[]}";
-            var configured=ReadConfiguredFans();
+            return DecodeFanReply(reply,ReadConfiguredFans());
+        }catch{return "{\"fans\":[]}";}
+    }
+    static string DecodeFanReply(byte[] reply,Dictionary<string,string> configured) {
+            if(reply==null||reply.Length>1024*1024)return "{\"fans\":[]}";
             var fans=new List<Data>();
             int position=0;
             while(position<reply.Length){
@@ -57,6 +61,17 @@ internal static partial class FanControlReader {
                         if(size>end-position)throw new InvalidDataException();
                         id=Encoding.UTF8.GetString(reply,position,size);position+=size;
                     }else if(number==2&&wire==0)type=(int)Varint(reply,ref position,end);
+                    else if(number==5&&wire==2){
+                        int size=checked((int)Varint(reply,ref position,end));
+                        int stop=checked(position+size);if(stop>end)throw new InvalidDataException();
+                        while(position<stop){
+                            uint nested=Varint(reply,ref position,stop);
+                            if(nested==13){
+                                if(stop-position<4)throw new InvalidDataException();
+                                value=BitConverter.ToSingle(reply,position);position+=4;
+                            }else Skip(reply,ref position,stop,(int)(nested&7));
+                        }
+                    }
                     else if(number==5&&wire==5){
                         if(end-position<4)throw new InvalidDataException();
                         value=BitConverter.ToSingle(reply,position);position+=4;
@@ -67,7 +82,6 @@ internal static partial class FanControlReader {
                     fans.Add(Data.Of("name",name,"value",Math.Round(value.Value),"units","RPM"));
             }
             return Data.Of("fans",fans.ToArray()).Json();
-        }catch{return "{\"fans\":[]}";}
     }
     static uint Varint(byte[] data,ref int position,int end) {
         uint result=0;

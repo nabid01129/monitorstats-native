@@ -1,5 +1,16 @@
 # Native edition changes
 
+## 1.0.29 (2026-12-03)
+
+- Move optional Fan Control fallback reads off the hardware collector so slow or unavailable fan services cannot delay CPU, GPU, RAM and network polling. Keep one fan request in flight and retain existing sensor priority.
+- Make measurement runs read-only for drive and app write histories so diagnostic instances cannot overwrite the normal dashboard's history.
+- Allow interactive settings inspection during measurement when --review is supplied.
+
+## 1.0.28 (2026-11-29)
+
+- Restore configured CPU and case fan readings with Fan Control v287's updated sensor value format, while retaining compatibility with older versions.
+- Support the updated format in both IPC readers, preserve valid zero RPM, and bound sensor requests to two seconds.
+
 ## 1.0.27 (2026-11-27)
 
 - Review and fix the 1.0.26 implementation; keep its lightweight, system-wide write-I/O feature and existing sensor integrations.

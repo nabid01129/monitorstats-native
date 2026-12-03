@@ -18,8 +18,9 @@ namespace MonitorStatsNative {
         Data memory = new Data(), cpu = new Data(), gpu = new Data(), board = new Data();
         List<Data> volumes = new List<Data>(), peripherals = new List<Data>();
         readonly BatteryCollector battery = new BatteryCollector();
-        readonly DriveWriteHistory writeHistory = new DriveWriteHistory();
-        readonly AppWriteHistory appWrites = new AppWriteHistory();
+        readonly AsyncSnapshot<Data> fanFallback = new AsyncSnapshot<Data>(new Data(), () => Data.Json(FanControlReader.Snapshot()), null);
+        readonly DriveWriteHistory writeHistory;
+        readonly AppWriteHistory appWrites;
         ProcessSnapshot processes = new ProcessSnapshot();
         NetworkInterface adapter;
         long received, sent, sampled;
@@ -46,7 +47,12 @@ namespace MonitorStatsNative {
             due[key] = DateTime.UtcNow.AddSeconds(seconds); return true;
         }
         public void Refresh() { due.Clear(); battery.Refresh(); }
-        public Telemetry() { readNetwork=NetworkCore; }
+        public Telemetry() : this(false) { }
+        internal Telemetry(bool readOnlyHistory) {
+            readNetwork=NetworkCore;
+            writeHistory=new DriveWriteHistory(Path.Combine(Options.Folder,"drive-write-history"),readOnlyHistory);
+            appWrites=new AppWriteHistory(Path.Combine(Options.Folder,"app-write-io.bin"),readOnlyHistory);
+        }
         public Data Read() {
             if (closed) return new Data();
             if (Due("identity", 120)) Inventory();
@@ -91,10 +97,9 @@ namespace MonitorStatsNative {
             var fans = sensors.Where(s => Query.Match(s.Text("name"), "fan") && Query.Match(s.Text("units"), "RPM|%")).ToList();
             if (!fans.Any(s => Query.Match(s.Text("name"), "CPU")) || gpuNow.Get("fanRPM") == null) {
                 if (Due("fallback", 3)) {
-                    try { identities["fans"] = Data.Json(FanControlReader.Snapshot()); } catch { }
+                    fanFallback.Request();
                 }
-                Data fanData;
-                if (identities.TryGetValue("fans", out fanData)) foreach (var fan in fanData.Rows("fans")) {
+                foreach (var fan in fanFallback.Value.Rows("fans")) {
                     bool isGpu=Query.Match(fan.Text("name"),"gpu|nvidia|geforce|radeon");
                     if(isGpu&&gpuNow.Get("fanRPM")!=null)continue;
                     if (!fans.Any(s => s.Text("name").Equals(fan.Text("name"), StringComparison.OrdinalIgnoreCase))){var copy=fan.Copy();copy["source"]="Fan Control (fallback)";fans.Add(copy);}
@@ -285,6 +290,7 @@ namespace MonitorStatsNative {
             closed = true;
             DisconnectAfterburner();
             battery.Dispose();
+            fanFallback.Dispose();
             writeHistory.Dispose();
             appWrites.Dispose();
             ForegroundMonitor.CloseRtss(); Nvml.Close();

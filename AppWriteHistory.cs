@@ -11,6 +11,7 @@ namespace MonitorStatsNative {
         const int Day=96,Month=2880,Signature=0x31495741;
         struct Bucket { public int Time,App; public ulong Bytes; }
         readonly string path;
+        readonly bool readOnly;
         readonly List<string> names=new List<string>();
         readonly Dictionary<string,int> ids=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         readonly List<Bucket> records=new List<Bucket>();
@@ -23,6 +24,7 @@ namespace MonitorStatsNative {
         Data snapshot=new Data();
         public AppWriteHistory():this(Path.Combine(Options.Folder,"app-write-io.bin")){}
         internal AppWriteHistory(string path):this(path,DateTime.UtcNow){}
+        internal AppWriteHistory(string path,bool readOnly):this(path){this.readOnly=readOnly;}
         internal AppWriteHistory(string path,DateTime now){this.path=path;Load(now);}
         internal Data Snapshot {get{return snapshot;}}
         void Load(DateTime now){
@@ -80,7 +82,7 @@ namespace MonitorStatsNative {
             if(now>=nextSave){nextSave=now.AddMinutes(5);Save();}
         }
         void Save(){
-            if(!dirty)return;
+            if(readOnly||!dirty)return;
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(path));string temp=path+".tmp";
                 using(var writer=new BinaryWriter(File.Create(temp))){
