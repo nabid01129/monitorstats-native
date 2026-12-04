@@ -27,7 +27,7 @@ namespace MonitorStatsNative {
             Select(general,"Theme","theme",Theme.All.Select(t=>t.Id).ToArray(),Value.Theme);
             Select(general,"Hardware update interval (milliseconds)","poll",new[]{"1000","2000","3000","5000","10000"},Value.Poll.ToString());
             var polling=(ComboBox)inputs["poll"];polling.FormattingEnabled=true;polling.Format+=(s,e)=>{int ms;if(Int32.TryParse(Convert.ToString(e.ListItem),out ms))e.Value=(ms/1000)+" second"+(ms==1000?"":"s")+" ("+ms+" ms)";};
-            Add(general,"",new Label{AutoSize=true,Text="Applies to CPU, GPU, RAM and network traffic. Processes refresh every 5 seconds; drive health every 30 seconds; battery levels every 5 minutes. Clock updates independently every second."});
+            Add(general,"",new Label{AutoSize=true,Text="Applies to CPU, GPU, RAM and network traffic. Process RAM and CPU rankings refresh every 5 seconds; drive health every 30 seconds; battery levels every 5 minutes. Clock updates independently every second."});
             Check(general,"Reduce polling while minimized or hidden (10 seconds)","lowPower",Value.LowPowerWhenHidden);
             Select(general,"OLED shift interval (minutes)","shift",new[]{"1","2","5","10","15","30","60"},(Value.Shift/60000).ToString());
             Check(general,"Start with Windows","startup",Value.Startup);Check(general,"Show game frame rate","fps",Value.Fps);Check(general,"Show CPU thread bars","cores",Value.Cores);

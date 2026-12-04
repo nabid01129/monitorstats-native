@@ -15,7 +15,7 @@ namespace MonitorStatsNative {
         public static Theme Find(string id) {return All.FirstOrDefault(t=>t.Id==id)??All[0];}
     }
     internal sealed class Line {
-        public string Caption,Text,Icon,Badge;public bool Strong,Small;public Color? Color;
+        public string Caption,Text,Icon,Badge;public bool Strong,Small;public Color? Color;public float Weight=1;
         public Line(string caption,string text,bool strong=false,Color? color=null){Caption=caption;Text=text;Strong=strong;Color=color;}
     }
     internal sealed class Card {
@@ -138,7 +138,14 @@ namespace MonitorStatsNative {
             if(gpu.Number("vramUsedGB").HasValue||gpu.Number("vramTotalGB").HasValue)graphics.Add(Text("VRAM "+Query.Format(gpu.Number("vramUsedGB")," GB",2)+" / "+Query.Format(gpu.Number("vramTotalGB")," GB",2)));
             left.Add(graphics);
             var process=new Card("Processes");process.Add(Metric("Running processes",ram,"processCount","",0));
-            int rank=0;foreach(var p in ram.Rows("topProcesses"))process.Add(Text((++rank)+". "+p.Text("name")),Text(p.Number("workingSetMB")>=1024?Query.Format(p.Number("workingSetMB")/1024," GB",2):Query.Format(p.Number("workingSetMB")," MB",0)));
+            var memoryLeaders=ram.Rows("topProcesses").Take(5).ToArray();var cpuLeaders=ram.Rows("topCpuProcesses").Take(5).ToArray();
+            process.Add(new Line("","Top RAM",true){Small=true},new Line("","Top CPU",true){Small=true});
+            for(int i=0;i<Math.Max(memoryLeaders.Length,cpuLeaders.Length);i++){
+                var a=i<memoryLeaders.Length?memoryLeaders[i]:new Data();var b=i<cpuLeaders.Length?cpuLeaders[i]:new Data();
+                process.Rows.Add(new[]{new Line("",a.Count>0?(i+1)+". "+a.Text("name"):""){Small=true,Weight=1.4f},
+                    new Line("",a.Number("workingSetMB")>=1024?Query.Format(a.Number("workingSetMB")/1024," GB",2):Query.Format(a.Number("workingSetMB")," MB",0)){Small=true,Weight=0.6f},
+                    new Line("",b.Count>0?(i+1)+". "+b.Text("name"):""){Small=true,Weight=1.4f},new Line("",Query.Format(b.Number("cpuPercent"),"%",1)){Small=true,Weight=0.6f}});
+            }
             left.Add(process);
             var appIo=Stats.Section("appWriteIo");
             var dayApps=appIo.Rows("last24h").Take(3).ToArray();var monthApps=appIo.Rows("last30d").Take(3).ToArray();
@@ -247,9 +254,9 @@ namespace MonitorStatsNative {
                 DrawText(g,showIps?"Hide IPs":"Show IPs",FontFor(10*fit),theme.Text,button);
             }
             foreach(var row in card.Rows){
-                float w=(box.Width-24)/row.Length;
+                float totalWeight=row.Sum(line=>line.Weight),nextX=box.X+12;
                 for(int i=0;i<row.Length;i++){
-                    var line=row[i];float x=box.X+12+i*w;
+                    var line=row[i];float w=(box.Width-24)*line.Weight/totalWeight,x=nextX;nextX+=w;
                     if(line.Caption.Length>0){
                         DrawText(g,line.Caption.ToUpperInvariant(),FontFor(10*fit),theme.Muted,new RectangleF(x,y,w-4,14*fit));
                         if(line.Badge=="Real IP"||line.Badge=="Shared IP"){

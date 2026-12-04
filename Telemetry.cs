@@ -22,6 +22,8 @@ namespace MonitorStatsNative {
         readonly DriveWriteHistory writeHistory;
         readonly AppWriteHistory appWrites;
         ProcessSnapshot processes = new ProcessSnapshot();
+        Data[] ramLeaders=new Data[0], cpuLeaders=new Data[0];
+        readonly ProcessCpuTracker processCpu=new ProcessCpuTracker();
         NetworkInterface adapter;
         long received, sent, sampled;
         MemoryMappedFile mahMap;
@@ -59,7 +61,9 @@ namespace MonitorStatsNative {
             if (Due("storage", 30)) Storage();
             if (Due("process", 5)) {
                 bool observe=Due("appWrites",30);
-                processes = MonitorStatsMemory.ReadProcesses(observe);
+                processes = MonitorStatsMemory.ReadProcesses(observe,processCpu);
+                ramLeaders=processes.Top.Select(p => Data.Of("name", p.Name, "workingSetMB", p.WorkingSetBytes / 1048576.0)).ToArray();
+                cpuLeaders=processes.TopCpu.Select(p => Data.Of("name",p.Name,"cpuPercent",p.Percent)).ToArray();
                 if(observe)appWrites.Observe(processes.Writes,DateTime.UtcNow);
             }
             battery.Request();
@@ -113,7 +117,8 @@ namespace MonitorStatsNative {
             ram["usedGB"] = (status.TotalPhys - status.AvailPhys) / 1073741824.0;
             ram["loadPercent"] = status.Load;
             ram["processCount"] = processes.Count;
-            ram["topProcesses"] = processes.Top.Select(p => Data.Of("name", p.Name, "workingSetMB", p.WorkingSetBytes / 1048576.0)).ToArray();
+            ram["topProcesses"] = ramLeaders;
+            ram["topCpuProcesses"] = cpuLeaders;
             // One raw query supplies both rates and exact byte deltas for history.
             var counters = Query.Wmi("SELECT Name,DiskReadBytesPersec,DiskWriteBytesPersec,Timestamp_PerfTime,Frequency_PerfTime FROM Win32_PerfRawData_PerfDisk_LogicalDisk");
             var driveSampleTime = DateTime.UtcNow;

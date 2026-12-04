@@ -1,5 +1,11 @@
 # Native edition changes
 
+## 1.0.30 (2026-12-04)
+
+- Give process names more space than numeric values so both lists remain readable on portrait displays.
+- Add top five CPU users beside top RAM users in the Processes card, using the existing five-second process scan with no extra service or process.
+- CPU percentages use elapsed CPU time across all logical processors, group matching process names, and ignore initial lifetime totals, reused process IDs and reset counters.
+
 ## 1.0.29 (2026-12-03)
 
 - Move optional Fan Control fallback reads off the hardware collector so slow or unavailable fan services cannot delay CPU, GPU, RAM and network polling. Keep one fan request in flight and retain existing sensor priority.

@@ -14,7 +14,7 @@ namespace MonitorStatsNative {
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr FindWindow(string className,string title);
         [DllImport("user32.dll")]static extern bool ShowWindow(IntPtr window,int command);
         [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
-        public const string Version = "1.0.29";
+        public const string Version = "1.0.30";
         [STAThread] static void Main(string[] args) {
             System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
             SetProcessDPIAware();
@@ -243,7 +243,7 @@ namespace MonitorStatsNative {
                             "hardwareSamples",Interlocked.Read(ref sampleCount),"averageHardwareIntervalMs",sampleCount>1?(double?)(lastSampleAt-firstSampleAt)/(sampleCount-1):null,"maxCollectionMs",Interlocked.Read(ref maxCollectionMs),
                             "averageCpuPercent",(process.TotalProcessorTime-initialCpu).TotalSeconds/uptime.Elapsed.TotalSeconds/Environment.ProcessorCount*100,
                             "cpuDetected",latest.Section("cpu").Text("model").Length>0,"gpuDetected",latest.Section("gpu").Text("model").Length>0,
-                            "driveCount",latest.Rows("drives").Count(),"batteryCount",latest.Rows("batteries").Count(),"networkDetected",latest.Section("network").Text("adapter").Length>0);
+                            "topCpuCount",latest.Section("ram").Rows("topCpuProcesses").Count(),"driveCount",latest.Rows("drives").Count(),"batteryCount",latest.Rows("batteries").Count(),"networkDetected",latest.Section("network").Text("adapter").Length>0);
                         var extra=services.Snapshot();
                         report["publicIPv4Detected"]=extra.Text("publicIPv4").Length>0;
                         report["publicIPv6Detected"]=extra.Text("publicIPv6").Length>0;
