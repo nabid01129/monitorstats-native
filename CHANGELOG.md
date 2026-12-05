@@ -1,5 +1,10 @@
 # Native edition changes
 
+## 1.0.31 (2026-12-05)
+
+- Display all drive read and write speeds in MB/s with two decimal places, converting the collector's 1024-byte units to decimal megabytes per second.
+- Preserve raw counters, write-history totals, polling intervals and network speed settings.
+
 ## 1.0.30 (2026-12-04)
 
 - Give process names more space than numeric values so both lists remain readable on portrait displays.

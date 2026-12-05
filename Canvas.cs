@@ -90,6 +90,10 @@ namespace MonitorStatsNative {
         }
         new static Line Text(string text,bool bold=false){return new Line("",text,bold);}
         static Line Metric(string caption,Data data,string field,string unit="",int digits=1){return new Line(caption,Query.Format(data.Number(field),unit,digits),true);}
+        static Line DriveRate(string caption,Data drive,string field){
+            // The collector stores 1024-byte units; MB/s means 1,000,000 bytes/s.
+            return new Line(caption,Query.Format(drive.Number(field)*1024/1000000," MB/s",2),true);
+        }
         string IP(string value){return value.Length==0?"":showIps?value:"Hidden";}
         internal static string BatteryText(Data battery) {
             var percent=battery.Number("batteryPercent");
@@ -170,7 +174,7 @@ namespace MonitorStatsNative {
             foreach(var drive in drives){
                 var d=new Card("Storage · "+drive.Text("letter")+" · "+drive.Text("type")){Bar=drive.Number("loadPercent")};d.Add(Text(Options.Name("drive:"+drive.Text("id"),drive.Text("name")),true));
                 d.Add(Metric("Used",drive,"usedGB"," GB",0),Metric("Free",drive,"freeGB"," GB",0),Metric("Total",drive,"totalGB"," GB",0));
-                d.Add(Metric("Read",drive,"readKBps"," KB/s"),Metric("Write",drive,"writeKBps"," KB/s"));
+                d.Add(DriveRate("Read",drive,"readKBps"),DriveRate("Write",drive,"writeKBps"));
                 d.Add(Text(drive.Text("health")),Metric("Temp",drive,"tempC","°C"));
                 d.Add(Metric("Wear used",drive,"wearPercent","%"),Metric("Power-on",drive,"powerOnHours"," h",0),Metric("Host writes",drive,"hostWritesTB"," TB",2));
                 d.Add(new Line("Writes · 24h",WriteBytes(drive.Number("writes24hBytes")),true),new Line("Writes · 30d",WriteBytes(drive.Number("writes30dBytes")),true));right.Add(d);

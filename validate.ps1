@@ -96,7 +96,7 @@ class Checks {
                 optionsType.GetField("Theme").SetValue(options,"fullblack");
                 canvas.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
                 if(bitmap.GetPixel(0,0).ToArgb()!=Color.Black.ToArgb())throw new Exception("Full Black background is not black");
-                object drive=data(new object[]{"id","C:","letter","C:","name","Example long NVMe drive model (C:)","type","NVMe","usedGB",100.0,"freeGB",900.0,"totalGB",1000.0,"readKBps",0.0,"writeKBps",22.0,"health","Healthy","tempC",38.0,"wearPercent",2.0,"powerOnHours",1000.0,"hostWritesTB",15.0,"writes24hBytes",1234567890.0,"writes30dBytes",98765432100.0});
+                object drive=data(new object[]{"id","C:","letter","C:","name","Example long NVMe drive model (C:)","type","NVMe","usedGB",100.0,"freeGB",900.0,"totalGB",1000.0,"readKBps",97656.25,"writeKBps",976.5625,"health","Healthy","tempC",38.0,"wearPercent",2.0,"powerOnHours",1000.0,"hostWritesTB",15.0,"writes24hBytes",1234567890.0,"writes30dBytes",98765432100.0});
                 object rich=data(new object[]{"cpu",data(new object[]{"model","Example CPU","loadPercent",12.0,"powerW",20.0,"cores",new double[12]}),
                     "gpu",data(new object[]{"model","Example GPU","vramUsedGB",1.0,"vramTotalGB",8.0}),
                     "ram",data(new object[]{"spec","DDR4 - Dual channel","stickCapacitiesGB",new double[]{8,8,8,8},"stickCount",4,"totalGB",32.0,
@@ -104,6 +104,20 @@ class Checks {
                         "topCpuProcesses",Enumerable.Range(1,5).Select(i=>data(new object[]{"name","Example CPU process "+i,"cpuPercent",i*2.5})).ToArray()}),
                     "drives",new[]{drive,drive,drive,drive},"appWriteIo",data(new object[]{"last24h",new[]{data(new object[]{"name","browser","bytes",1234567890.0}),data(new object[]{"name","backup","bytes",987654321.0}),data(new object[]{"name","editor","bytes",999999.0})},"last30d",new[]{data(new object[]{"name","backup","bytes",99999999999.0}),data(new object[]{"name","browser","bytes",9876543210.0}),data(new object[]{"name","editor","bytes",5555555555.0})}})});
                 canvasType.GetField("Stats").SetValue(canvas,rich);
+                var storageColumns=(Array)canvasType.GetMethod("Build",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(canvas,null);
+                int rateChecks=0;
+                foreach(object card in (IEnumerable)storageColumns.GetValue(1)){
+                    if(!((string)card.GetType().GetField("Title").GetValue(card)).StartsWith("Storage"))continue;
+                    foreach(var row in (IEnumerable)card.GetType().GetField("Rows").GetValue(card))foreach(object line in (IEnumerable)row){
+                        string caption=(string)line.GetType().GetField("Caption").GetValue(line);
+                        if(caption!="Read"&&caption!="Write")continue;
+                        string expected=(caption=="Read"?100.0:1.0).ToString("N2",System.Globalization.CultureInfo.CurrentCulture)+" MB/s";
+                        if((string)line.GetType().GetField("Text").GetValue(line)!=expected)throw new Exception("Drive MB/s conversion or label incorrect");
+                        rateChecks++;
+                    }
+                }
+                if(rateChecks!=8)throw new Exception("Not all drive rates were checked");
+                Console.WriteLine("All drive read/write values convert to decimal MB/s correctly");
                 object richExtra=data(new object[]{"name","Network","adapter","Example adapter","routerModel","Example router","publicIPv4","192.0.2.1","localIP","192.0.2.2","publicIPv6","2001:db8:1234:5678:abcd:efab:cdef:1234","provider","Example ISP","rxOpticalPowerDbm",-24.5,"opticalUpdatedAt","10:00","dnsResolver",data(new object[]{"name","Example DNS","country","Example","location","Example city","pingMs",10})});
                 canvasType.GetField("Extras").SetValue(canvas,richExtra);
                 foreach(var size in new[]{new Size(480,800),new Size(768,1318),new Size(1280,720),new Size(1920,1080),new Size(2560,1440)}){
@@ -274,8 +288,8 @@ class Checks {
             if((string)dataType.GetMethod("Text").Invoke(grouped[0],new object[]{"category"})!="Mouse")throw new Exception("Physical mouse receiver was classified by its keyboard interfaces");
             Console.WriteLine("Physical USB power inventory deduplication and separate-device counting passed");
             var newer=assembly.GetType("MonitorStatsNative.Services",true).GetMethod("IsNewer");
-            foreach(string tag in new[]{"v1.0.30","v1.0.29","v1.0.28","v1.0.27","v1.0.26","v1.0.25","v1.0.24","v1.0.23","v1.0.22","v1.0.21","v1.0.20","v1.0.19","v1.0.18","v1.0.17","v1.0.16","v1.0.15","v1.0.14","v1.0.13","v1.0.12","v1.0.11","v1.0.10","v1.0.9","v1.0.8","v1.0.7","v1.0.6","v1.0.5","v1.0.4","invalid",""})if((bool)newer.Invoke(null,new object[]{tag}))throw new Exception("Incorrect update notification");
-            if(!(bool)newer.Invoke(null,new object[]{"v1.0.31"}))throw new Exception("Numeric update comparison failed");
+            foreach(string tag in new[]{"v1.0.31","v1.0.30","v1.0.29","v1.0.28","v1.0.27","v1.0.26","v1.0.25","v1.0.24","v1.0.23","v1.0.22","v1.0.21","v1.0.20","v1.0.19","v1.0.18","v1.0.17","v1.0.16","v1.0.15","v1.0.14","v1.0.13","v1.0.12","v1.0.11","v1.0.10","v1.0.9","v1.0.8","v1.0.7","v1.0.6","v1.0.5","v1.0.4","invalid",""})if((bool)newer.Invoke(null,new object[]{tag}))throw new Exception("Incorrect update notification");
+            if(!(bool)newer.Invoke(null,new object[]{"v1.0.32"}))throw new Exception("Numeric update comparison failed");
             var serviceType=assembly.GetType("MonitorStatsNative.Services",true);
             var networkSnapshot=assembly.GetType("MonitorStatsNative.Telemetry",true).GetMethod("NetworkSnapshot",BindingFlags.Static|BindingFlags.NonPublic);
             var networkDelegate=typeof(Func<>).MakeGenericType(dataType);
